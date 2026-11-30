@@ -1,0 +1,1820 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lampform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    /* Layout: full-height split. A live studio stage on the left, a dense instrument column on the right; stacks on phones. */
+    --bg: #e9ece8;
+    --panel: #f6f7f4;
+    --ink: #191d1b;
+    --muted: #646d68;
+    --line: #d5dad4;
+    --track: #d9ded8;
+    --accent: #2b52cf;
+    --accent-ink: #ffffff;
+    --accent-soft: #e1e7fa;
+    --stage-hi: #f7f8f4;
+    --stage-lo: #d6dbd4;
+    --chip: rgb(255 255 255 / 0.72);
+    --ok: #23774a;
+    --warn: #a2650a;
+    --bad: #c0322a;
+    --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+    --body: "Instrument Sans", -apple-system, "Segoe UI", system-ui, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #121614;
+      --panel: #181c1a;
+      --ink: #e6eae7;
+      --muted: #97a19b;
+      --line: #29302c;
+      --track: #2d3531;
+      --accent: #7f9dff;
+      --accent-ink: #0c1022;
+      --accent-soft: #1f2a4c;
+      --stage-hi: #2b312e;
+      --stage-lo: #121614;
+      --chip: rgb(24 28 26 / 0.74);
+      --ok: #62cf8f;
+      --warn: #e7ad45;
+      --bad: #ff7468;
+      color-scheme: dark;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.45 var(--body);
+    -webkit-font-smoothing: antialiased;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .app {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 368px;
+    height: 100%;
+  }
+
+  /* ---------------------------------------------------------------- stage */
+  .stage {
+    --s-ink: var(--ink);
+    --s-muted: var(--muted);
+    --s-chip: var(--chip);
+    --s-line: var(--line);
+    position: relative;
+    overflow: hidden;
+    min-height: 0;
+    background: radial-gradient(120% 95% at 45% 28%, var(--stage-hi), var(--stage-lo));
+  }
+  .stage::after {
+    /* night backdrop fades in over the studio sweep */
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(90% 80% at 50% 62%, #3a2b1d 0%, #16120e 55%, #0b0a09 100%);
+    opacity: 0;
+    transition: opacity 0.5s ease;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .stage.night {
+    --s-ink: #f3ede4;
+    --s-muted: #b9ae9f;
+    --s-chip: rgb(26 22 18 / 0.72);
+    --s-line: rgb(255 255 255 / 0.12);
+    --ok: #6fd69a;
+    --warn: #f0b54a;
+    --bad: #ff7a6e;
+  }
+  .stage.night::after { opacity: 1; }
+  #view {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    touch-action: none;
+    z-index: 1;
+    cursor: grab;
+  }
+  #view:active { cursor: grabbing; }
+  .overlay { position: absolute; z-index: 2; }
+
+  .brand {
+    left: 22px;
+    top: 18px;
+    display: grid;
+    gap: 3px;
+    pointer-events: none;
+  }
+  .brand .mark {
+    font: 700 28px/1 var(--display);
+    letter-spacing: -0.035em;
+    color: var(--s-ink);
+  }
+  .brand .tag {
+    font: 500 11px/1.3 var(--mono);
+    letter-spacing: 0.04em;
+    color: var(--s-muted);
+  }
+
+  .tools {
+    right: 16px;
+    top: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .tool {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 12px 7px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--s-line);
+    background: var(--s-chip);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    color: var(--s-ink);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+  }
+  .tool:hover { border-color: var(--accent); }
+  .tool[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+  #t-light[aria-pressed="true"] { background: #ffcf7c; color: #2b1c04; }
+
+  .readout {
+    left: 16px;
+    right: 16px;
+    bottom: 14px;
+    display: grid;
+    gap: 6px;
+    pointer-events: none;
+  }
+  .ro-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    font: 500 12px/1 var(--mono);
+    color: var(--s-ink);
+  }
+  .ro-line > span {
+    background: var(--s-chip);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--s-line);
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .ro-line .ro-name { font: 600 12.5px/1 var(--display); letter-spacing: -0.01em; min-width: 46px; }
+  .flag::before {
+    content: "";
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    margin-right: 6px;
+    background: currentColor;
+    vertical-align: 1px;
+  }
+  .flag.ok { color: var(--ok); }
+  .flag.warn { color: var(--warn); }
+  .flag.bad { color: var(--bad); }
+
+  .legend {
+    right: 16px;
+    bottom: 14px;
+    display: grid;
+    gap: 4px;
+    padding: 9px 11px;
+    border-radius: 8px;
+    background: var(--s-chip);
+    border: 1px solid var(--s-line);
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+    font: 500 11.5px/1.2 var(--mono);
+    color: var(--s-ink);
+  }
+  .legend b { font: 600 12px var(--display); margin-bottom: 2px; }
+  .legend span { display: flex; align-items: center; gap: 7px; }
+  .legend i { width: 18px; height: 8px; border-radius: 2px; display: inline-block; }
+
+  .toast {
+    left: 50%;
+    top: 18px;
+    transform: translate(-50%, -8px);
+    max-width: min(520px, calc(100% - 32px));
+    padding: 9px 14px;
+    border-radius: 8px;
+    background: var(--ink);
+    color: var(--bg);
+    font-size: 13px;
+    font-weight: 500;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .no-gl {
+    inset: 0;
+    display: grid;
+    place-content: center;
+    text-align: center;
+    padding: 24px;
+    color: var(--s-ink);
+    gap: 6px;
+  }
+
+  /* ---------------------------------------------------------------- panel */
+  .panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    background: var(--panel);
+    border-left: 1px solid var(--line);
+  }
+  .panel-top { border-bottom: 1px solid var(--line); }
+  .presets { padding: 16px 18px 12px; display: grid; gap: 9px; }
+  .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .eyebrow {
+    font: 500 10.5px/1 var(--mono);
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    border: 1px solid var(--line);
+    background: transparent;
+    border-radius: 999px;
+    padding: 5px 11px 5px 7px;
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+  }
+  .chip-btn:hover { border-color: var(--accent); }
+  .chip-btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .chip-btn .dot {
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: linear-gradient(var(--c1) 0 56%, var(--c2) 56% 100%);
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
+  }
+  .text-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 0;
+    background: none;
+    padding: 4px 2px;
+    color: var(--accent);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .text-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0 10px; }
+  .tab {
+    padding: 11px 6px 10px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: var(--muted);
+    font: 600 15px/1 var(--display);
+    letter-spacing: -0.01em;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .tab small { font: 500 10.5px var(--mono); color: var(--muted); margin-left: 5px; letter-spacing: 0; }
+  .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+
+  .groups { flex: 1; overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+  .group { border-bottom: 1px solid var(--line); }
+  .group > summary {
+    list-style: none;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 14px 18px 11px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .group > summary::-webkit-details-marker { display: none; }
+  .group > summary .g-title { font: 600 15px/1.2 var(--display); letter-spacing: -0.01em; }
+  .group > summary .g-note {
+    margin-left: auto;
+    font: 500 11.5px/1 var(--mono);
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+  .group > summary::after {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-right: 1.6px solid var(--muted);
+    border-bottom: 1.6px solid var(--muted);
+    transform: translateY(-2px) rotate(45deg);
+    transition: transform 0.15s;
+  }
+  .group:not([open]) > summary::after { transform: translateY(0) rotate(-45deg); }
+  .group-body { display: grid; gap: 14px; padding: 2px 18px 18px; }
+
+  .ctl { display: grid; gap: 7px; }
+  .ctl-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .ctl-head label, .ctl-head .lbl { font-size: 13px; font-weight: 500; }
+  .val { display: inline-flex; align-items: baseline; gap: 3px; font: 500 12.5px/1 var(--mono); }
+  .num {
+    width: 6.2ch;
+    text-align: right;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: transparent;
+    padding: 3px 4px;
+    font-variant-numeric: tabular-nums;
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+  .num::-webkit-outer-spin-button, .num::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .num:hover { border-color: var(--line); }
+  .num:focus { border-color: var(--accent); outline: none; background: var(--bg); }
+  .unit { color: var(--muted); min-width: 2ch; }
+  .hint { margin: -2px 0 0; font-size: 12px; line-height: 1.4; color: var(--muted); }
+  .ends { display: flex; justify-content: space-between; margin-top: -3px; font: 500 10.5px/1 var(--mono); color: var(--muted); }
+  .reroll {
+    border: 1px solid var(--line);
+    background: none;
+    border-radius: 5px;
+    padding: 2px 6px;
+    margin-left: 4px;
+    font: 500 11px var(--mono);
+    cursor: pointer;
+    color: var(--accent);
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 18px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: linear-gradient(to right, var(--accent) 0 var(--p, 50%), var(--track) var(--p, 50%) 100%);
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+    border-radius: 50%;
+    background: var(--panel);
+    border: 2px solid var(--accent);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+  }
+  input[type="range"]::-moz-range-track { height: 4px; border-radius: 2px; background: var(--track); }
+  input[type="range"]::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--accent); }
+  input[type="range"]::-moz-range-thumb {
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--panel);
+    border: 2px solid var(--accent);
+  }
+  input[type="range"]:focus-visible { outline: none; }
+  input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--accent-soft); }
+
+  .seg {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 8px;
+    background: var(--track);
+  }
+  .seg.cols-2 { grid-auto-flow: row; grid-template-columns: 1fr 1fr; }
+  .seg button {
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    padding: 6px 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / 0.14); }
+
+  .select {
+    width: 100%;
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--panel);
+    font-size: 13px;
+  }
+
+  .swatches { display: flex; flex-wrap: wrap; gap: 7px; }
+  .sw {
+    position: relative;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 0;
+    padding: 0;
+    background: var(--c);
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.14);
+    cursor: pointer;
+  }
+  .sw[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .sw-custom {
+    background: conic-gradient(#f2724f, #f1b13a, #a8d5b6, #7fb6e6, #7a5bd0, #f3a6b8, #f2724f);
+    overflow: hidden;
+  }
+  .sw-custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; border: 0; padding: 0; }
+
+  .meter-bar {
+    position: relative;
+    height: 10px;
+    border-radius: 5px;
+    background: var(--track);
+    overflow: hidden;
+  }
+  .meter-bar i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 5px;
+    background: linear-gradient(to right, var(--m-c, #f2724f), #fff6d8);
+    box-shadow: 0 0 10px rgb(255 214 140 / 0.6);
+  }
+  .meter-scale { display: flex; justify-content: space-between; font: 500 10.5px/1 var(--mono); color: var(--muted); }
+
+  .report { display: grid; gap: 8px; }
+  .rep-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding-bottom: 7px;
+    border-bottom: 1px dashed var(--line);
+    font-size: 13px;
+  }
+  .rep-row b { font: 500 12.5px/1 var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .rep-note { margin: 0; font-size: 12.5px; line-height: 1.45; }
+  .rep-note.warn { color: var(--warn); }
+  .rep-note.bad { color: var(--bad); }
+  .rep-heat {
+    margin: 4px 0 0;
+    padding: 9px 11px;
+    border-radius: 7px;
+    background: var(--accent-soft);
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .export {
+    display: grid;
+    gap: 10px;
+    padding: 12px 18px 14px;
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+  }
+  .dl-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn {
+    display: grid;
+    gap: 3px;
+    text-align: left;
+    padding: 9px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn small { font: 400 11px/1.2 var(--mono); color: var(--muted); }
+  .btn.primary { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
+  .btn.primary small { color: inherit; opacity: 0.78; }
+  .btn .btn-label { display: inline-flex; align-items: center; gap: 6px; }
+  .btn:disabled { opacity: 0.55; cursor: progress; }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 12px; color: var(--muted); }
+  .opts label { display: inline-flex; align-items: center; gap: 6px; }
+  .opts select { padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); font-size: 12px; color: var(--ink); }
+  .opts .spacer { flex: 1; }
+
+  .ico { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .ico .dotfill { fill: currentColor; stroke: none; }
+
+  @media (max-width: 820px) {
+    .app { display: block; height: auto; }
+    .stage { position: sticky; top: 0; height: 48vh; z-index: 5; border-bottom: 1px solid var(--line); }
+    .panel { border-left: 0; }
+    .groups { overflow: visible; }
+    .export { position: sticky; bottom: 0; z-index: 4; }
+    .presets, .group > summary, .group-body, .export {
+      padding-left: max(16px, env(safe-area-inset-left, 0px));
+      padding-right: max(16px, env(safe-area-inset-right, 0px));
+    }
+    .brand { left: 16px; top: 12px; }
+    .brand .mark { font-size: 22px; }
+    .brand .tag { display: none; }
+    .tools { right: 12px; top: 12px; }
+    .tool span { display: none; }
+    .tool { padding: 8px; }
+    .ro-g, .ro-extra { display: none; }
+    .readout { left: 12px; right: 12px; bottom: 10px; }
+    .legend { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, .stage::after { transition: none !important; }
+  }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<script src="geometry.js"></script>
+<script src="presets.js"></script>
+</head>
+<body>
+<div class="app">
+  <main class="stage" id="stage">
+    <canvas id="view" aria-label="3D preview of the lamp. Drag to orbit, scroll to zoom."></canvas>
+
+    <div class="overlay brand">
+      <span class="mark">Lampform</span>
+      <span class="tag">parametric lamp shells · STL for vase-mode printing</span>
+    </div>
+
+    <div class="overlay tools" role="toolbar" aria-label="Preview">
+      <button class="tool" id="t-light" type="button" aria-label="Lamp on" aria-pressed="false" title="Switch the bulb on">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 18h5M10.5 21h3M12 3a6 6 0 0 0-3.7 10.7c.7.6 1.2 1.4 1.2 2.3h5c0-.9.5-1.7 1.2-2.3A6 6 0 0 0 12 3z"/></svg>
+        <span>Lamp on</span>
+      </button>
+      <button class="tool" id="t-over" type="button" aria-label="Overhangs" aria-pressed="false" title="Color steep walls">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h16M4 20 15 5"/><path d="M10 20a6 6 0 0 0-2.2-4.7"/></svg>
+        <span>Overhangs</span>
+      </button>
+      <button class="tool" id="t-base" type="button" aria-label="Base" aria-pressed="true" title="Show the base">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 21h10M9 21c.4-3.5 1-6.5 1-10M15 21c-.4-3.5-1-6.5-1-10M6 11h12"/><path d="M8 11c0-4 2-7 4-7s4 3 4 7"/></svg>
+        <span>Base</span>
+      </button>
+      <button class="tool" id="t-frame" type="button" aria-label="Fit view" title="Fit the lamp in view">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>
+        <span>Fit view</span>
+      </button>
+    </div>
+
+    <div class="overlay readout" id="readout" aria-live="polite"></div>
+    <div class="overlay legend" id="legend" hidden>
+      <b>Wall angle from vertical</b>
+      <span><i style="background:#d9dcd6"></i>up to 45° prints clean</span>
+      <span><i style="background:#f2a516"></i>45–60° needs good cooling</span>
+      <span><i style="background:#e0322a"></i>over 60° likely to sag</span>
+    </div>
+    <div class="overlay toast" id="toast" role="status" aria-live="polite"></div>
+  </main>
+
+  <aside class="panel" aria-label="Lamp settings">
+    <div class="panel-top">
+      <div class="presets">
+        <div class="row-between">
+          <span class="eyebrow">Start from</span>
+          <button class="text-btn" id="shuffle" type="button">
+            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3.5"/><circle class="dotfill" cx="9" cy="9" r="1.3"/><circle class="dotfill" cx="15" cy="15" r="1.3"/><circle class="dotfill" cx="15" cy="9" r="1.3"/><circle class="dotfill" cx="9" cy="15" r="1.3"/></svg>
+            <span id="shuffle-label">Shuffle shade</span>
+          </button>
+        </div>
+        <div class="chips" id="presets"></div>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Part">
+        <button class="tab" role="tab" id="tab-shade" data-tab="shade" type="button" aria-controls="groups">Shade<small id="tab-shade-dim"></small></button>
+        <button class="tab" role="tab" id="tab-base" data-tab="base" type="button" aria-controls="groups">Base<small id="tab-base-dim"></small></button>
+        <button class="tab" role="tab" id="tab-bulb" data-tab="bulb" type="button" aria-controls="groups">Bulb<small id="tab-bulb-dim"></small></button>
+      </div>
+    </div>
+
+    <div class="groups" id="groups" role="tabpanel"></div>
+
+    <footer class="export">
+      <div class="dl-row">
+        <button class="btn primary" id="dl-shade" type="button">
+          <span class="btn-label"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Shade STL</span>
+          <small id="dl-shade-meta">–</small>
+        </button>
+        <button class="btn" id="dl-base" type="button">
+          <span class="btn-label"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Base STL</span>
+          <small id="dl-base-meta">–</small>
+        </button>
+      </div>
+      <div class="opts">
+        <label for="detail">Mesh <select id="detail"></select></label>
+        <label for="printer">Bed <select id="printer"></select></label>
+        <span class="spacer"></span>
+        <button class="text-btn" id="save-json" type="button">Save design</button>
+        <button class="text-btn" id="open-json" type="button">Open…</button>
+        <input type="file" id="file-json" accept=".json,application/json" hidden>
+      </div>
+    </footer>
+  </aside>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const G = window.LampGeo;
+const { SHAPE_DEFAULTS, PRESETS } = window.LampPresets;
+
+// ------------------------------------------------------------------ config
+const PRINTERS = [
+  { id: 'p180', label: '180 × 180 × 180', x: 180, z: 180 },
+  { id: 'p220', label: '220 × 220 × 250', x: 220, z: 250 },
+  { id: 'p256', label: '256 × 256 × 256', x: 256, z: 256 },
+  { id: 'p300', label: '300 × 300 × 300', x: 300, z: 300 },
+  { id: 'p350', label: '350 × 350 × 350', x: 350, z: 350 },
+];
+const DETAILS = [
+  { id: 'draft', label: 'Draft', d: 0.6 },
+  { id: 'standard', label: 'Standard', d: 1 },
+  { id: 'fine', label: 'Fine', d: 1.5 },
+];
+const SWATCHES = [
+  ['#f2724f', 'Coral'], ['#e3483c', 'Tomato'], ['#f1b13a', 'Butter'], ['#f3a6b8', 'Peony'],
+  ['#c7b6ea', 'Lilac'], ['#7a5bd0', 'Violet'], ['#7fb6e6', 'Sky'], ['#a8d5b6', 'Mint'],
+  ['#8fc3a2', 'Sage'], ['#2f9c86', 'Teal'], ['#efe7da', 'Pearl'], ['#fff1e6', 'Ivory'], ['#2f3836', 'Graphite'],
+];
+
+// depth: wall thickness (mm) at which about 37% of the light still gets through (Beer–Lambert).
+// see: how much of the bulb shows through as a shape rather than as an even glow.
+const SILK = { roughness: 0.3, metalness: 0.2, clearcoat: 0.45, clearcoatRoughness: 0.25, sheen: 0.7, sheenRoughness: 0.3 };
+const FILAMENTS = {
+  pla: { label: 'PLA', density: 1.24, depth: 0.55, see: 0, minGap: 20, soften: 60,
+    mat: { roughness: 0.55, metalness: 0, clearcoat: 0.12, clearcoatRoughness: 0.4, sheen: 0.3, sheenRoughness: 0.6 } },
+  matte: { label: 'Matte PLA', density: 1.24, depth: 0.4, see: 0, minGap: 20, soften: 60,
+    mat: { roughness: 0.85, metalness: 0, clearcoat: 0, clearcoatRoughness: 0.5, sheen: 0.2, sheenRoughness: 0.8 } },
+  silk: { label: 'Silk PLA', density: 1.24, depth: 0.42, see: 0, minGap: 20, soften: 60, mat: SILK },
+  dual: { label: 'Dual silk PLA', density: 1.24, depth: 0.42, see: 0, minGap: 20, soften: 60, mat: SILK },
+  petg: { label: 'PETG', density: 1.27, depth: 0.9, see: 0.12, minGap: 15, soften: 80,
+    mat: { roughness: 0.18, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.08, sheen: 0, sheenRoughness: 0.5 } },
+  tpetg: { label: 'Translucent PETG', density: 1.27, depth: 3.2, see: 0.62, minGap: 15, soften: 80,
+    mat: { roughness: 0.12, metalness: 0, clearcoat: 0.9, clearcoatRoughness: 0.05, sheen: 0, sheenRoughness: 0.5 } },
+};
+const OVERHANG_LOOK = FILAMENTS.matte.mat;
+
+// Bulb shapes. ballR/ballH: radius and half-height of the glass bulb; glassLen: glass length above the cap.
+const CAPS = {
+  E27: { r: 13.3, len: 24, holderR: 20, holderH: 46 },
+  E14: { r: 7, len: 18, holderR: 15, holderH: 38 },
+};
+const BULBS = {
+  a60: { label: 'A60 classic', cap: 'E27', ballR: 30, ballH: 30, glassLen: 82, neckR: 14, neckLen: 8, frosted: true, total: 106 },
+  g95: { label: 'G95 globe', cap: 'E27', ballR: 47.5, ballH: 47.5, glassLen: 110, neckR: 15, neckLen: 8, frosted: true, total: 134 },
+  g125: { label: 'G125 globe', cap: 'E27', ballR: 62.5, ballH: 62.5, glassLen: 145, neckR: 15, neckLen: 10, frosted: true, total: 169 },
+  st64: { label: 'ST64 filament', cap: 'E27', ballR: 32, ballH: 48, glassLen: 115, neckR: 13, neckLen: 12, frosted: false, total: 139 },
+  p45: { label: 'P45 golf ball', cap: 'E14', ballR: 22.5, ballH: 22.5, glassLen: 58, neckR: 9, neckLen: 6, frosted: true, total: 76 },
+  c35: { label: 'C35 candle', cap: 'E14', ballR: 17.5, ballH: 34, glassLen: 78, neckR: 9, neckLen: 6, frosted: true, total: 96 },
+};
+const BULB_DEFAULTS = { show: 'on', type: 'a60', riser: 0, lumens: 806, kelvin: 2700 };
+
+const LOOK_KEYS = new Set(['color', 'color2', 'filament']);
+const LAYOUT_KEYS = new Set(['seat']);
+
+const pct = { scale: 100, unit: '%' };
+const solidOnly = (P) => P.wall === 'solid';
+const ringOnly = (P) => P.wall === 'solid' && P.ring !== 'none';
+const GROUPS = [
+  {
+    id: 'silhouette', title: 'Silhouette',
+    note: (P) => `${Math.round(P.height)} mm tall`,
+    controls: [
+      { k: 'height', label: 'Height', min: 40, max: 360, step: 1, unit: 'mm' },
+      { k: 'bottomD', label: { shade: 'Neck opening Ø', base: 'Foot Ø' }, min: 20, max: 300, step: 1, unit: 'mm',
+        hint: { shade: 'The opening at the bottom that slips over the base.' } },
+      { k: 'bellyD', label: 'Belly Ø', min: 20, max: 340, step: 1, unit: 'mm' },
+      { k: 'topD', label: 'Top Ø', min: 20, max: 340, step: 1, unit: 'mm' },
+      { k: 'bellyPos', label: 'Belly height', min: 0.05, max: 0.95, step: 0.01, ...pct },
+      { k: 'fullness', label: 'Fullness', min: 0, max: 1, step: 0.01, ...pct, ends: ['straight', 'round'] },
+      { k: 'endSoft', label: 'Upright ends', min: 0, max: 1, step: 0.01, ...pct, ends: ['sloped', 'vertical'] },
+      { k: 'seat', label: 'Seat depth', min: 0, max: 80, step: 1, unit: 'mm', only: 'base',
+        hint: 'How far the base reaches up into the shade. Preview only.' },
+    ],
+  },
+  {
+    id: 'lobes', title: 'Lobes',
+    note: (P) => (P.lobes > 0 && P.lobeDepth > 0 ? `${P.lobes} × ${Math.round(P.lobeDepth * 100)}%` : 'off'),
+    controls: [
+      { k: 'lobes', label: 'Count', min: 0, max: 12, step: 1 },
+      { k: 'lobeDepth', label: 'Depth', min: 0, max: 0.45, step: 0.01, ...pct },
+      { k: 'lobeShape', label: 'Shape', min: 0, max: 1, step: 0.01, ...pct, ends: ['wave', 'scallop', 'petal'] },
+    ],
+  },
+  {
+    id: 'waves', title: 'Waves',
+    note: (P) => (P.waveAmp > 0 ? `${P.waveCount} up the side` : 'off'),
+    controls: [
+      { k: 'waveAmp', label: 'Amplitude', min: 0, max: 0.15, step: 0.005, ...pct },
+      { k: 'waveCount', label: 'Waves up the side', min: 0.5, max: 10, step: 0.25 },
+      { k: 'waveStagger', label: 'Stagger', min: -8, max: 8, step: 1,
+        hint: 'Shifts the waves around the shade. Set it to half the lobe count and neighbouring lobes alternate.' },
+      { k: 'wavePhase', label: 'Phase', min: 0, max: 360, step: 1, unit: '°' },
+    ],
+  },
+  {
+    id: 'twist', title: 'Twist',
+    note: (P) => (P.twist ? `${P.twist > 0 ? '+' : ''}${P.twist}°` : 'off'),
+    controls: [
+      { k: 'twist', label: 'Total twist', min: -540, max: 540, step: 1, unit: '°' },
+      { k: 'twistCurve', label: 'Curve', type: 'select', options: [
+        ['linear', 'Even'], ['ease', 'Ease in and out'], ['in', 'Builds toward the top'],
+        ['out', 'Strongest at the bottom'], ['swing', 'Swings out and back'],
+      ] },
+    ],
+  },
+  {
+    id: 'ribs', title: 'Ribs',
+    note: (P) => (P.ribs > 0 && P.ribDepth > 0 ? `${P.ribs} × ${P.ribDepth} mm` : 'off'),
+    controls: [
+      { k: 'ribs', label: 'Count', min: 0, max: 180, step: 1 },
+      { k: 'ribDepth', label: 'Depth', min: 0, max: 6, step: 0.1, unit: 'mm' },
+      { k: 'ribShape', label: 'Profile', min: 0, max: 1, step: 0.01, ...pct, ends: ['soft', 'fluted', 'pleated'] },
+      { k: 'ribTwist', label: 'Extra twist', min: -360, max: 360, step: 1, unit: '°',
+        hint: 'Turns the ribs on top of the body twist.' },
+    ],
+  },
+  {
+    id: 'surface', title: 'Surface',
+    note: (P) => [P.ripples > 0 && P.rippleDepth > 0 ? `${P.ripples} rings` : '', P.noiseAmp > 0 ? 'warped' : ''].filter(Boolean).join(' · ') || 'smooth',
+    controls: [
+      { k: 'ripples', label: 'Rings', min: 0, max: 60, step: 1 },
+      { k: 'rippleDepth', label: 'Ring depth', min: 0, max: 3, step: 0.1, unit: 'mm' },
+      { k: 'noiseAmp', label: 'Organic warp', min: 0, max: 0.15, step: 0.005, ...pct },
+      { k: 'noiseScale', label: 'Warp frequency', min: 0.5, max: 6, step: 0.1, unit: '×' },
+      { k: 'seed', label: 'Seed', min: 1, max: 999, step: 1, reroll: true },
+    ],
+  },
+  {
+    id: 'filament', title: 'Filament',
+    note: (P) => `${filamentOf(P).label} · ${P.thickness} mm`,
+    controls: [
+      { k: 'filament', label: 'Material', type: 'seg', cols: 2, options: [
+        ['pla', 'PLA'], ['matte', 'Matte PLA'], ['silk', 'Silk PLA'], ['dual', 'Dual silk PLA'], ['petg', 'PETG'], ['tpetg', 'Translucent PETG'],
+      ] },
+      { k: 'color', label: (P) => (P.filament === 'dual' ? 'Color A' : 'Color'), type: 'color' },
+      { k: 'color2', label: 'Color B', type: 'color', show: (P) => P.filament === 'dual' },
+      { k: 'thickness', label: 'Shell thickness', min: 0.4, max: 4, step: 0.05, unit: 'mm',
+        hint: (P) => {
+          if (P.wall === 'solid') return 'Thicker walls are stronger and let less light through.';
+          if (P.thickness > 0.9) return 'Vase mode prints one line. Lines this wide need a 0.6–0.8 mm nozzle, or switch to Solid wall below.';
+          return 'Vase mode prints one line, so set this as the line width in your slicer. Thinner lines let more light through.';
+        } },
+      { k: 'glow', type: 'meter' },
+    ],
+  },
+  {
+    id: 'print', title: 'Print',
+    note: (P) => (P.wall === 'vase' ? 'vase mode' : 'solid wall'),
+    controls: [
+      { k: 'wall', label: 'Wall', type: 'seg', options: [['vase', 'Vase mode'], ['solid', 'Solid wall']],
+        hint: (P) => (P.wall === 'vase'
+          ? 'Exports a closed body. Slice with spiral vase on and 0 top layers. Set 0 bottom layers to leave the bottom open.'
+          : 'Exports a wall of the shell thickness, open at the top. Slice normally.') },
+      { k: 'ring', label: 'Socket ring', type: 'select', show: solidOnly, options: [
+        ['none', 'None'], ['bottom', 'At the bottom'], ['top', 'At the top'],
+      ] },
+      { k: 'holeD', label: 'Hole Ø', min: 20, max: 80, step: 0.5, unit: 'mm', show: ringOnly,
+        hint: 'Holders with a shade ring usually need about 40–42 mm for E27 and 29 mm for E14. Measure yours.' },
+      { k: 'ringThick', label: 'Ring thickness', min: 1.5, max: 6, step: 0.1, unit: 'mm', show: ringOnly },
+      { k: 'collar', label: 'Round collar', min: 0, max: 40, step: 1, unit: 'mm',
+        hint: 'Keeps the bottom edge plain and round for a clean fit. 0 turns it off.' },
+    ],
+  },
+];
+const BULB_GROUPS = [
+  {
+    id: 'bulb', title: 'Bulb',
+    note: (B) => (B.show === 'on' ? BULBS[B.type].label : 'hidden'),
+    controls: [
+      { k: 'show', label: 'Bulb in the preview', type: 'seg', options: [['on', 'Show'], ['off', 'Hide']] },
+      { k: 'type', label: 'Shape', type: 'select',
+        options: Object.entries(BULBS).map(([id, b]) => [id, `${b.label} · ${b.cap} · Ø${2 * b.ballR} × ${b.total} mm`]) },
+      { k: 'riser', label: 'Riser', min: 0, max: 200, step: 1, unit: 'mm',
+        hint: 'Lifts the lamp holder above the base top, for example with a threaded extension tube.' },
+    ],
+  },
+  {
+    id: 'light', title: 'Light',
+    note: (B) => `${B.lumens} lm · ${B.kelvin} K`,
+    controls: [
+      { k: 'lumens', label: 'Brightness', min: 200, max: 1600, step: 10, unit: 'lm',
+        hint: '470 lm is about a 40 W incandescent, 806 lm about 60 W. Switch on “Lamp on” to see it.' },
+      { k: 'kelvin', label: 'Color temperature', min: 2200, max: 6500, step: 100, unit: 'K', ends: ['warm', 'neutral', 'cool'] },
+    ],
+  },
+  {
+    id: 'fit', title: 'Fit and heat',
+    note: () => '',
+    controls: [{ k: 'report', type: 'report' }],
+  },
+];
+
+// ------------------------------------------------------------------ state
+const STORE = 'lampform.v1';
+const UI_DEFAULTS = { tab: 'shade', light: false, overhang: false, base: true, detail: 'standard', printer: 'p256', open: {} };
+
+function cleanShape(src) {
+  const out = { ...SHAPE_DEFAULTS };
+  if (src && typeof src === 'object') {
+    for (const k of Object.keys(SHAPE_DEFAULTS)) {
+      const d = SHAPE_DEFAULTS[k], v = src[k];
+      if (typeof d === 'number' && v !== null && v !== '' && Number.isFinite(+v)) out[k] = +v;
+      else if (typeof d === 'string' && typeof v === 'string') out[k] = v;
+    }
+    if (typeof src.finish === 'string' && typeof src.filament !== 'string') out.filament = src.finish; // older saves
+  }
+  if (!FILAMENTS[out.filament]) out.filament = 'silk';
+  return out;
+}
+function cleanBulb(src) {
+  const out = { ...BULB_DEFAULTS };
+  if (src && typeof src === 'object') {
+    if (BULBS[src.type]) out.type = src.type;
+    if (src.show === 'on' || src.show === 'off') out.show = src.show;
+    for (const k of ['riser', 'lumens', 'kelvin']) if (Number.isFinite(+src[k])) out[k] = +src[k];
+  }
+  return out;
+}
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORE);
+    if (!raw) return null;
+    const s = JSON.parse(raw);
+    return {
+      shade: cleanShape(s.shade), base: cleanShape(s.base), bulb: cleanBulb(s.bulb),
+      preset: s.preset ?? null, ui: { ...UI_DEFAULTS, ...s.ui },
+    };
+  } catch { return null; }
+}
+const state = loadState() || {
+  shade: { ...PRESETS[0].shade }, base: { ...PRESETS[0].base }, bulb: { ...BULB_DEFAULTS },
+  preset: PRESETS[0].id, ui: { ...UI_DEFAULTS },
+};
+const ui = state.ui;
+let saveTimer = 0;
+function persist() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { try { localStorage.setItem(STORE, JSON.stringify(state)); } catch { /* storage unavailable */ } }, 300);
+}
+
+// ------------------------------------------------------------------ helpers
+const $ = (s) => document.querySelector(s);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+function h(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === false || v == null) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids) if (c != null) e.append(c);
+  return e;
+}
+const resolve = (v, P) => (typeof v === 'function' ? v(P) : v && typeof v === 'object' ? v[ui.tab] : v);
+const decimals = (c) => { const s = String(c.step * (c.scale || 1)); return (s.split('.')[1] || '').length; };
+const fmtNum = (c, v) => String(+(v * (c.scale || 1)).toFixed(decimals(c)));
+const fmtK = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(2)}M` : `${Math.round(n / 1000)}k`);
+const filamentOf = (P) => FILAMENTS[P.filament] || FILAMENTS.silk;
+const transmittance = (P) => Math.exp(-P.thickness / filamentOf(P).depth);
+
+// Approximate color of a black-body light source (Tanner Helland's fit), in linear RGB.
+function kelvinColor(k) {
+  const t = k / 100;
+  let r, g, b;
+  if (t <= 66) {
+    r = 255;
+    g = 99.4708025861 * Math.log(t) - 161.1195681661;
+    b = t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
+  } else {
+    r = 329.698727446 * Math.pow(t - 60, -0.1332047592);
+    g = 288.1221695283 * Math.pow(t - 60, -0.0755148492);
+    b = 255;
+  }
+  return new THREE.Color().setRGB(clamp(r, 0, 255) / 255, clamp(g, 0, 255) / 255, clamp(b, 0, 255) / 255, THREE.SRGBColorSpace);
+}
+
+let toastTimer = 0;
+function toast(msg, ms = 2800) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), ms);
+}
+function download(name, data, type) {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const a = h('a', { href: url, download: name });
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+// ------------------------------------------------------------------ scene
+const stage = $('#stage');
+const canvas = $('#view');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+} catch (err) {
+  stage.append(h('div', { class: 'overlay no-gl' }, h('strong', { text: 'The 3D preview needs WebGL.' }),
+    h('span', { text: 'Turn on hardware acceleration in your browser, then reload. STL export still works.' })));
+}
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 5, 20000);
+let controls = null;
+let needsRender = true;
+
+if (renderer) {
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.minDistance = 120;
+  controls.maxDistance = 5000;
+  controls.maxPolarAngle = Math.PI * 0.86;
+  controls.addEventListener('change', () => { needsRender = true; });
+}
+
+const hemi = new THREE.HemisphereLight(0xffffff, 0xb8b0a2, 0.7);
+const key = new THREE.DirectionalLight(0xffffff, 2.1);
+key.position.set(-300, 1100, 420);
+key.target.position.set(0, 160, 0);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -650, right: 650, top: 650, bottom: -650, near: 100, far: 3200 });
+key.shadow.bias = -0.0004;
+key.shadow.normalBias = 1.2;
+key.shadow.radius = 5;
+const rim = new THREE.DirectionalLight(0xffffff, 0.7);
+rim.position.set(600, 320, -620);
+// Units are millimetres, so a physically decaying point light needs a large intensity.
+const bulbLight = new THREE.PointLight(0xffc98a, 0, 0, 2);
+scene.add(hemi, key, key.target, rim, bulbLight);
+const LUMEN_SCALE = 30000 / 806;
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), new THREE.ShadowMaterial({ opacity: 0.15 }));
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const pool = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+  gr.addColorStop(0, 'rgba(255,255,255,0.5)');
+  gr.addColorStop(0.35, 'rgba(255,255,255,0.18)');
+  gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const m = new THREE.Mesh(new THREE.CircleGeometry(1, 64),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = 0.4;
+  m.visible = false;
+  scene.add(m);
+  return m;
+})();
+
+/*
+ * Shell material: a physical material plus light that travels through the wall.
+ * - Daylight passes through thin walls and lifts the color a little (uAmbient).
+ * - With the lamp on, the bulb lights the inside; the wall lets through T = exp(-thickness / depth),
+ *   longer slanted paths let through less, and clear filaments also show the bulb itself as a hotspot.
+ */
+function makeMaterial() {
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide, sheenColor: new THREE.Color(0xffffff) });
+  const uniforms = {
+    uLampOn: { value: 0 }, uBulbPos: { value: new THREE.Vector3() }, uBulbColor: { value: new THREE.Color(1, 0.8, 0.6) },
+    uBulbPower: { value: 22000 }, uTrans: { value: 0.2 }, uClarity: { value: 0 }, uAmbient: { value: 0 }, uOpacityComp: { value: 1 },
+  };
+  m.userData.uniforms = uniforms;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, uniforms);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNrm;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(position, 1.0)).xyz;\nvWNrm = normalize(mat3(modelMatrix) * normal);');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vWPos;
+        varying vec3 vWNrm;
+        uniform float uLampOn, uBulbPower, uTrans, uClarity, uAmbient, uOpacityComp;
+        uniform vec3 uBulbPos, uBulbColor;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        {
+          vec3 tint = diffuseColor.rgb;
+          vec3 glow = tint * uAmbient;
+          if (uLampOn > 0.5) {
+            vec3 toB = uBulbPos - vWPos;
+            float d2 = max(dot(toB, toB), 100.0);
+            vec3 L = toB * inversesqrt(d2);
+            float cosI = abs(dot(normalize(vWNrm), L));
+            float T = pow(uTrans, 0.7 / max(cosI, 0.3));
+            float irr = uBulbPower / d2;
+            glow += irr * T * (0.35 + 0.65 * cosI) * tint * uBulbColor;
+            vec3 V = normalize(vWPos - cameraPosition);
+            float align = max(dot(V, L), 0.0);
+            float spot = pow(align, mix(8.0, 500.0, uClarity)) * uClarity;
+            glow += spot * T * irr * 2.5 * uBulbColor * mix(tint, vec3(1.0), 0.5);
+          }
+          totalEmissiveRadiance += glow * uOpacityComp;
+        }`);
+  };
+  return m;
+}
+function makeObject(kind) {
+  const holder = new THREE.Group();
+  const group = new THREE.Group();
+  group.rotation.x = -Math.PI / 2; // geometry is Z-up (print space); the scene is Y-up
+  holder.add(group);
+  scene.add(holder);
+  return { kind, holder, group, material: makeMaterial(), mesh: null, stats: null, rings: null, timer: 0, builtKey: '' };
+}
+const objects = { shade: makeObject('shade'), base: makeObject('base') };
+const lastBuildMs = { shade: 0, base: 0 };
+
+// ------------------------------------------------------------------ bulb
+const bulbRig = { group: new THREE.Group(), type: null, profile: null };
+scene.add(bulbRig.group);
+const bulbMats = {
+  holder: new THREE.MeshStandardMaterial({ color: 0x2a2b2a, roughness: 0.5 }),
+  cap: new THREE.MeshStandardMaterial({ color: 0xd2cbbb, metalness: 1, roughness: 0.3 }),
+  frost: new THREE.MeshPhysicalMaterial({ color: 0xf6f3ee, roughness: 0.45, clearcoat: 0.4, clearcoatRoughness: 0.2 }),
+  clear: new THREE.MeshPhysicalMaterial({ color: 0xf0c27e, roughness: 0.04, transparent: true, opacity: 0.3, depthWrite: false, side: THREE.DoubleSide }),
+  wire: new THREE.MeshStandardMaterial({ color: 0x6a4a26, roughness: 0.5 }),
+};
+
+// Glass outline as [radius, height] pairs, from the cap up to the tip.
+function glassProfile(B) {
+  const zc = B.glassLen - B.ballH;
+  let phi0 = -Math.acos(clamp((B.neckR * 1.15) / B.ballR, 0.05, 0.98));
+  if (zc + B.ballH * Math.sin(phi0) < B.neckLen + 2) phi0 = -Math.asin(clamp((zc - B.neckLen - 2) / B.ballH, 0, 0.98));
+  const rs = B.ballR * Math.cos(phi0), zs = zc + B.ballH * Math.sin(phi0);
+  const pts = [[B.neckR, 0], [B.neckR, B.neckLen]];
+  for (let i = 1; i < 6; i++) {
+    const t = i / 6, e = t * t * (3 - 2 * t);
+    pts.push([B.neckR + (rs - B.neckR) * e, B.neckLen + (zs - B.neckLen) * t]);
+  }
+  for (let i = 0; i <= 32; i++) {
+    const phi = phi0 + (Math.PI / 2 - phi0) * (i / 32);
+    pts.push([Math.max(0, B.ballR * Math.cos(phi)), zc + B.ballH * Math.sin(phi)]);
+  }
+  return pts;
+}
+function glassRadius(pts, z) {
+  if (z < 0 || z > pts[pts.length - 1][1]) return 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [r1, z1] = pts[i];
+    if (z <= z1) {
+      const [r0, z0] = pts[i - 1];
+      return z1 > z0 ? r0 + ((r1 - r0) * (z - z0)) / (z1 - z0) : Math.max(r0, r1);
+    }
+  }
+  return 0;
+}
+
+function buildBulb() {
+  const B = BULBS[state.bulb.type] || BULBS.a60, C = CAPS[B.cap];
+  for (const c of [...bulbRig.group.children]) { c.geometry.dispose(); bulbRig.group.remove(c); }
+  const add = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.position.y = y; bulbRig.group.add(m); return m; };
+  add(new THREE.CylinderGeometry(C.holderR, C.holderR * 0.94, C.holderH, 48), bulbMats.holder, -C.holderH / 2);
+  add(new THREE.CylinderGeometry(C.holderR + 3, C.holderR + 3, 5, 48), bulbMats.holder, -2.5);
+  add(new THREE.CylinderGeometry(C.r, C.r * 0.92, C.len, 32), bulbMats.cap, 2 - C.len / 2);
+  const pts = glassProfile(B);
+  add(new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, z)), 72), B.frosted ? bulbMats.frost : bulbMats.clear, 2);
+  if (!B.frosted) {
+    const zc = B.glassLen - B.ballH;
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const w = add(new THREE.CylinderGeometry(0.7, 0.7, B.ballH * 0.95, 8), bulbMats.wire, 2 + zc);
+      w.position.x = Math.cos(a) * 7;
+      w.position.z = Math.sin(a) * 7;
+      w.rotation.set(Math.sin(a) * 0.12, 0, -Math.cos(a) * 0.12);
+    }
+  }
+  bulbRig.type = state.bulb.type;
+  bulbRig.profile = pts;
+}
+
+// Where things sit, in shade coordinates (mm above the shade's bottom edge).
+function bulbPlacement() {
+  const B = BULBS[state.bulb.type] || BULBS.a60, C = CAPS[B.cap];
+  const holderBottom = (ui.base ? state.base.seat : 0) + state.bulb.riser;
+  const holderTop = holderBottom + C.holderH;
+  const glassBottom = holderTop + 2;
+  return { B, C, holderBottom, holderTop, glassBottom, center: glassBottom + B.glassLen - B.ballH, top: glassBottom + B.glassLen };
+}
+
+function bulbReport() {
+  const s = objects.shade;
+  if (!s.rings || !bulbRig.profile) return null;
+  const P = state.shade, f = filamentOf(P), g = bulbPlacement();
+  const wall = P.thickness;
+  let gap = Infinity;
+  for (const r of s.rings) {
+    const zl = r.z - g.glassBottom;
+    if (zl < 0 || zl > g.B.glassLen) continue;
+    gap = Math.min(gap, r.min - wall - glassRadius(bulbRig.profile, zl));
+  }
+  const first = s.rings[0], last = s.rings[s.rings.length - 1];
+  const neckD = 2 * (first.min - wall), topD = 2 * (last.min - wall), bulbD = 2 * g.B.ballR;
+  const cls = !Number.isFinite(gap) ? 'warn' : gap >= f.minGap ? 'ok' : gap >= f.minGap / 2 ? 'warn' : 'bad';
+  return {
+    g, f, gap, cls, neckD, topD, bulbD,
+    fitsNeck: neckD > bulbD + 1, fitsTop: topD > bulbD + 1,
+    pokesOut: g.top > P.height, outside: !Number.isFinite(gap),
+  };
+}
+
+// ------------------------------------------------------------------ materials and light
+function applyFinish(kind) {
+  const obj = objects[kind], P = state[kind], f = filamentOf(P), m = obj.material, u = m.userData.uniforms;
+  Object.assign(m, ui.overhang ? OVERHANG_LOOK : f.mat);
+  const T = transmittance(P);
+  const opacity = ui.overhang ? 1 : 1 - f.see * T;
+  m.transparent = opacity < 0.995;
+  m.opacity = opacity;
+  u.uTrans.value = T;
+  u.uClarity.value = ui.overhang ? 0 : f.see;
+  u.uOpacityComp.value = 1 / opacity;
+  u.uAmbient.value = ui.overhang ? 0 : T * (ui.light ? 0.02 : 0.3);
+  // The bulb sits inside the shade, so only the shade glows through its wall.
+  u.uLampOn.value = kind === 'shade' && ui.light && !ui.overhang ? 1 : 0;
+  m.needsUpdate = true;
+  needsRender = true;
+}
+
+function applyLight() {
+  const on = ui.light, B = state.bulb;
+  const kc = kelvinColor(B.kelvin);
+  const power = B.lumens / 806;
+  stage.classList.toggle('night', on);
+  key.intensity = on ? 0.15 : 2.1;
+  rim.intensity = on ? 0.04 : 0.7;
+  hemi.intensity = on ? 0.16 : 0.7;
+  hemi.color.copy(on ? kc : new THREE.Color(0xffffff));
+  scene.environmentIntensity = on ? 0.12 : 1;
+  bulbLight.color.copy(kc);
+  bulbLight.intensity = on ? LUMEN_SCALE * B.lumens : 0;
+  for (const k of ['shade', 'base']) {
+    const u = objects[k].material.userData.uniforms;
+    u.uBulbColor.value.copy(kc);
+    u.uBulbPower.value = LUMEN_SCALE * B.lumens;
+    applyFinish(k);
+  }
+  ground.material.opacity = on ? 0.3 : 0.15;
+  pool.visible = on;
+  pool.material.color.copy(kc).multiplyScalar(Math.min(1.6, 0.4 + 0.6 * power));
+  bulbMats.frost.emissive.copy(kc);
+  bulbMats.frost.emissiveIntensity = on ? 2.4 * power : 0;
+  bulbMats.clear.emissive.copy(kc);
+  bulbMats.clear.emissiveIntensity = on ? 0.4 * power : 0;
+  bulbMats.wire.emissive.copy(kc);
+  bulbMats.wire.emissiveIntensity = on ? 9 * power : 0;
+  needsRender = true;
+}
+
+const shapeKey = (P, detail) => JSON.stringify(P, (k, v) => (LOOK_KEYS.has(k) || LAYOUT_KEYS.has(k) ? undefined : v)) + '@' + detail;
+
+function rebuild(kind, detail) {
+  const obj = objects[kind];
+  const P = state[kind];
+  const key = shapeKey(P, detail);
+  if (key === obj.builtKey) return;
+  const t0 = performance.now();
+  const mesh = G.build(P, { detail });
+  for (const child of [...obj.group.children]) { child.geometry.dispose(); obj.group.remove(child); }
+  for (const s of mesh.surfaces) {
+    if (!s.preview) continue;
+    const { positions, indices } = G.extract(mesh, s);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setIndex(new THREE.BufferAttribute(indices, 1));
+    geo.computeVertexNormals();
+    geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(positions.length), 3));
+    const m = new THREE.Mesh(geo, obj.material);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    m.userData.role = s.role;
+    obj.group.add(m);
+  }
+  obj.mesh = mesh;
+  obj.stats = G.stats(mesh);
+  obj.rings = G.ringRadii(mesh);
+  obj.builtKey = key;
+  if (detail >= 1) lastBuildMs[kind] = performance.now() - t0;
+  paint(kind);
+  layout();
+  readout();
+  needsRender = true;
+}
+
+const OVER_OK = new THREE.Color('#d9dcd6'), OVER_MID = new THREE.Color('#f2a516'), OVER_HI = new THREE.Color('#e0322a');
+const OVER_IN = new THREE.Color('#b9bdb6');
+function paint(kind) {
+  const obj = objects[kind], P = state[kind];
+  const c1 = new THREE.Color(P.color), c2 = new THREE.Color(P.color2);
+  const dual = P.filament === 'dual';
+  const tmp = new THREE.Color();
+  for (const m of obj.group.children) {
+    const g = m.geometry;
+    const p = g.attributes.position.array, n = g.attributes.normal.array, col = g.attributes.color.array;
+    const role = m.userData.role;
+    for (let v = 0; v < p.length; v += 3) {
+      if (ui.overhang) {
+        if (role === 'outer') {
+          const ang = Math.asin(Math.min(1, Math.abs(n[v + 2]))) * 57.29578;
+          tmp.copy(OVER_OK).lerp(OVER_MID, smooth(43, 50, ang)).lerp(OVER_HI, smooth(57, 63, ang));
+        } else tmp.copy(OVER_IN);
+      } else if (dual) {
+        // Co-extruded silk shows one color or the other depending on which way the wall faces.
+        const z = p[v + 2];
+        const a = 0.8 + 0.6 * Math.sin(z * 0.019) + 0.3 * Math.sin(z * 0.071 + 1.3);
+        const nx = n[v], ny = n[v + 1];
+        const l = Math.hypot(nx, ny) || 1;
+        const d = (nx * Math.cos(a) + ny * Math.sin(a)) / l;
+        tmp.copy(c1).lerp(c2, smooth(-0.3, 0.3, d));
+      } else tmp.copy(c1);
+      col[v] = tmp.r; col[v + 1] = tmp.g; col[v + 2] = tmp.b;
+    }
+    g.attributes.color.needsUpdate = true;
+  }
+  needsRender = true;
+}
+
+function layout() {
+  const showBase = ui.base;
+  objects.base.holder.visible = showBase;
+  const y = showBase ? Math.max(0, state.base.height - state.base.seat) : 0;
+  objects.shade.holder.position.y = y;
+  const g = bulbPlacement();
+  bulbRig.group.position.y = y + g.holderTop;
+  bulbRig.group.visible = state.bulb.show === 'on';
+  bulbLight.position.set(0, y + g.center, 0);
+  for (const k of ['shade', 'base']) objects[k].material.userData.uniforms.uBulbPos.value.copy(bulbLight.position);
+  const d = objects.shade.stats ? objects.shade.stats.diameter : state.shade.bellyD;
+  pool.scale.setScalar(d * 1.7);
+  needsRender = true;
+}
+
+function frame() {
+  const showBase = ui.base;
+  const top = objects.shade.holder.position.y + state.shade.height;
+  const R = Math.max(objects.shade.stats?.diameter ?? state.shade.bellyD,
+    showBase ? objects.base.stats?.diameter ?? state.base.bellyD : 0) / 2;
+  const target = new THREE.Vector3(0, top * 0.5, 0);
+  const vFov = THREE.MathUtils.degToRad(camera.fov);
+  const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
+  const needH = (top * 0.5 + 40) / Math.tan(vFov / 2);
+  const needW = (R + 30) / Math.tan(hFov / 2);
+  const dist = Math.max(needH, needW) * 1.08 + R;
+  const dir = new THREE.Vector3(0.5, 0.34, 1).normalize();
+  camera.position.copy(target).addScaledVector(dir, dist);
+  if (controls) { controls.target.copy(target); controls.update(); }
+  else camera.lookAt(target);
+  needsRender = true;
+}
+
+function resize() {
+  const w = stage.clientWidth, hgt = stage.clientHeight;
+  if (!w || !hgt) return;
+  camera.aspect = w / hgt;
+  camera.updateProjectionMatrix();
+  if (renderer) renderer.setSize(w, hgt, false);
+  needsRender = true;
+}
+let refitTimer = 0;
+new ResizeObserver(() => {
+  resize();
+  clearTimeout(refitTimer);
+  refitTimer = setTimeout(() => { if (objects.shade.stats) frame(); }, 150);
+}).observe(stage);
+
+// ------------------------------------------------------------------ builds
+const pending = new Set();
+function scheduleBuild(kind, interactive) {
+  const obj = objects[kind];
+  clearTimeout(obj.timer);
+  if (!interactive) { pending.delete(kind); rebuild(kind, 1); return; }
+  pending.add(kind);
+  if (lastBuildMs[kind] > 45) obj.timer = setTimeout(() => rebuild(kind, 1), 220);
+}
+function draftDetail(kind) { return lastBuildMs[kind] > 45 ? 0.5 : 1; }
+
+function loop() {
+  requestAnimationFrame(loop);
+  if (pending.size) {
+    for (const k of pending) rebuild(k, draftDetail(k));
+    pending.clear();
+  }
+  const moved = controls ? controls.update() : false;
+  if (renderer && (moved || needsRender)) {
+    renderer.render(scene, camera);
+    needsRender = false;
+  }
+}
+
+// ------------------------------------------------------------------ readout
+function readout() {
+  const pr = PRINTERS.find((p) => p.id === ui.printer) || PRINTERS[2];
+  const parts = ui.base ? ['shade', 'base'] : ['shade'];
+  const lines = parts.map((k) => {
+    const s = objects[k].stats;
+    const P = state[k];
+    if (!s) return '';
+    const oh = s.maxOverhang;
+    const cls = oh <= 45 ? 'ok' : oh <= 60 ? 'warn' : 'bad';
+    const fits = s.diameter <= pr.x && s.height <= pr.z;
+    const grams = (s.wallVolume * filamentOf(P).density) / 1000;
+    const line = h('div', { class: 'ro-line' },
+      h('span', { class: 'ro-name', text: k === 'shade' ? 'Shade' : 'Base' }),
+      h('span', { text: `Ø${s.diameter.toFixed(0)} × ${s.height.toFixed(0)} mm` }),
+      h('span', { class: `flag ${cls}`, text: `overhang ${oh.toFixed(0)}°`, title: `${Math.round(s.steepShare * 100)}% of the wall is steeper than 45°` }),
+      h('span', { class: 'ro-g', text: `≈ ${grams.toFixed(0)} g ${filamentOf(P).label}` }),
+      h('span', { class: 'ro-extra', text: P.wall === 'vase' ? `vase · ${P.thickness} mm` : `${P.thickness} mm wall` }),
+    );
+    if (!fits) line.append(h('span', { class: 'flag bad', text: `exceeds ${pr.label} bed` }));
+    for (const w of objects[k].mesh?.warnings ?? []) line.append(h('span', { class: 'flag warn', text: w }));
+    return line;
+  });
+  const rep = bulbReport();
+  if (rep && state.bulb.show === 'on') {
+    const gapText = rep.outside ? 'outside the shade' : rep.gap <= 0 ? 'touches the wall' : `${rep.gap.toFixed(0)} mm to wall`;
+    const line = h('div', { class: 'ro-line' },
+      h('span', { class: 'ro-name', text: 'Bulb' }),
+      h('span', { class: 'ro-extra', text: `${rep.g.B.label.split(' ')[0]} · ${state.bulb.lumens} lm · ${state.bulb.kelvin} K` }),
+      h('span', { class: `flag ${rep.cls}`, text: gapText }),
+    );
+    if (!rep.fitsNeck && !rep.fitsTop) line.append(h('span', { class: 'flag bad', text: 'too wide for both openings' }));
+    lines.push(line);
+  }
+  $('#readout').replaceChildren(...lines);
+
+  for (const k of ['shade', 'base']) {
+    const P = state[k];
+    $(`#tab-${k}-dim`).textContent = `${Math.round(P.height)} mm`;
+    const d = DETAILS.find((x) => x.id === ui.detail) || DETAILS[1];
+    const tris = G.estimateTriangles(P, d.d);
+    $(`#dl-${k}-meta`).textContent = `${fmtK(tris)} tris · ${((84 + tris * 50) / 1e6).toFixed(1)} MB`;
+  }
+  $('#tab-bulb-dim').textContent = state.bulb.show === 'on' ? (BULBS[state.bulb.type]?.label.split(' ')[0] ?? '') : 'off';
+  $('#legend').hidden = !ui.overhang;
+  renderLive();
+}
+
+// ------------------------------------------------------------------ panel
+const groupsEl = $('#groups');
+const rows = []; // control rows, group notes and live blocks (meter, report)
+
+function setValue(k, v, interactive) {
+  state[ui.tab][k] = v;
+  onChange(k, interactive);
+}
+function onChange(k, interactive) {
+  const kind = ui.tab;
+  if (kind === 'bulb') {
+    if (k === 'type') buildBulb();
+    layout();
+    applyLight();
+  } else {
+    if (state.preset) { state.preset = null; renderPresets(); }
+    if (LOOK_KEYS.has(k)) {
+      applyFinish(kind);
+      paint(kind);
+    } else if (LAYOUT_KEYS.has(k)) {
+      layout();
+    } else {
+      if (k === 'thickness') applyFinish(kind);
+      scheduleBuild(kind, interactive);
+    }
+  }
+  refreshDynamic();
+  readout();
+  persist();
+}
+
+function blankParts() { return { lab: h('span'), hint: h('p', { class: 'hint' }) }; }
+
+function makeRange(c) {
+  const id = `c-${c.k}`;
+  const lab = h('label', { for: id });
+  const num = h('input', { class: 'num', type: 'number', id: `${id}-n`, step: 'any', inputmode: 'decimal' });
+  const range = h('input', { type: 'range', id, min: c.min, max: c.max, step: c.step });
+  const val = h('span', { class: 'val' }, num, h('span', { class: 'unit', text: c.unit || '' }));
+  if (c.reroll) {
+    val.append(h('button', { class: 'reroll', type: 'button', text: 'new', title: 'Pick a new seed',
+      onclick: () => { setValue(c.k, 1 + Math.floor(Math.random() * 999), false); sync(); } }));
+  }
+  const el = h('div', { class: 'ctl' }, h('div', { class: 'ctl-head' }, lab, val), range);
+  if (c.ends) el.append(h('div', { class: 'ends', 'aria-hidden': 'true' }, ...c.ends.map((t) => h('span', { text: t }))));
+  const hint = h('p', { class: 'hint' });
+  el.append(hint);
+  const sync = () => {
+    const v = state[ui.tab][c.k];
+    range.value = v;
+    if (document.activeElement !== num) num.value = fmtNum(c, v);
+    range.style.setProperty('--p', `${((v - c.min) / (c.max - c.min)) * 100}%`);
+  };
+  range.addEventListener('input', () => { state[ui.tab][c.k] = +range.value; sync(); onChange(c.k, true); });
+  range.addEventListener('change', () => onChange(c.k, false));
+  num.addEventListener('change', () => {
+    let v = parseFloat(num.value) / (c.scale || 1);
+    if (!Number.isFinite(v)) v = state[ui.tab][c.k];
+    v = clamp(v, c.min, c.max);
+    if (c.step >= 1) v = Math.round(v);
+    state[ui.tab][c.k] = v;
+    num.value = fmtNum(c, v);
+    sync();
+    onChange(c.k, false);
+  });
+  num.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault();
+    const v = clamp(state[ui.tab][c.k] + (e.key === 'ArrowUp' ? 1 : -1) * c.step * (e.shiftKey ? 10 : 1), c.min, c.max);
+    state[ui.tab][c.k] = +v.toFixed(6);
+    num.value = fmtNum(c, state[ui.tab][c.k]);
+    sync();
+    onChange(c.k, false);
+  });
+  return { el, sync, lab, hint };
+}
+
+function makeSeg(c) {
+  const lab = h('span', { class: 'lbl', id: `l-${c.k}` });
+  const seg = h('div', { class: `seg${c.cols ? ' cols-' + c.cols : ''}`, role: 'group', 'aria-labelledby': `l-${c.k}` });
+  const btns = c.options.map(([v, t]) => h('button', { type: 'button', 'data-v': v, text: t, onclick: () => { setValue(c.k, v, false); sync(); } }));
+  seg.append(...btns);
+  const hint = h('p', { class: 'hint' });
+  const el = h('div', { class: 'ctl' }, h('div', { class: 'ctl-head' }, lab), seg, hint);
+  const sync = () => btns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === state[ui.tab][c.k])));
+  return { el, sync, lab, hint };
+}
+
+function makeSelect(c) {
+  const id = `c-${c.k}`;
+  const lab = h('label', { for: id });
+  const sel = h('select', { class: 'select', id }, ...c.options.map(([v, t]) => h('option', { value: v, text: t })));
+  sel.addEventListener('change', () => setValue(c.k, sel.value, false));
+  const hint = h('p', { class: 'hint' });
+  const el = h('div', { class: 'ctl' }, h('div', { class: 'ctl-head' }, lab), sel, hint);
+  const sync = () => { sel.value = state[ui.tab][c.k]; };
+  return { el, sync, lab, hint };
+}
+
+function makeColor(c) {
+  const lab = h('span', { class: 'lbl', id: `l-${c.k}` });
+  const name = h('span', { class: 'val' });
+  const wrap = h('div', { class: 'swatches', role: 'group', 'aria-labelledby': `l-${c.k}` });
+  const btns = SWATCHES.map(([hex, nm]) => h('button', {
+    class: 'sw', type: 'button', style: `--c:${hex}`, title: nm, 'aria-label': nm, 'data-hex': hex,
+    onclick: () => { setValue(c.k, hex, false); sync(); },
+  }));
+  const picker = h('input', { type: 'color', id: `c-${c.k}`, 'aria-label': 'Custom color' });
+  picker.addEventListener('input', () => { state[ui.tab][c.k] = picker.value; sync(); onChange(c.k, true); });
+  const custom = h('span', { class: 'sw sw-custom', title: 'Custom color' }, picker);
+  wrap.append(...btns, custom);
+  const hint = h('p', { class: 'hint' });
+  const el = h('div', { class: 'ctl' }, h('div', { class: 'ctl-head' }, lab, name), wrap, hint);
+  const sync = () => {
+    const v = String(state[ui.tab][c.k]).toLowerCase();
+    let match = null;
+    for (const b of btns) { const on = b.dataset.hex === v; b.setAttribute('aria-pressed', String(on)); if (on) match = b.title; }
+    custom.setAttribute('aria-pressed', String(!match));
+    name.textContent = match || v;
+    picker.value = v;
+  };
+  return { el, sync, lab, hint };
+}
+
+// "Light through the wall" meter: follows filament, color and shell thickness.
+function makeMeter() {
+  const value = h('span', { class: 'val' });
+  const fill = h('i');
+  const note = h('p', { class: 'hint' });
+  const el = h('div', { class: 'ctl' },
+    h('div', { class: 'ctl-head' }, h('span', { class: 'lbl', text: 'Light through the wall' }), value),
+    h('div', { class: 'meter-bar', role: 'presentation' }, fill),
+    h('div', { class: 'meter-scale', 'aria-hidden': 'true' }, h('span', { text: 'opaque' }), h('span', { text: 'clear' })),
+    note);
+  const live = () => {
+    const P = state[ui.tab];
+    const T = transmittance(P), f = filamentOf(P);
+    value.textContent = `≈ ${Math.round(T * 100)}%`;
+    fill.style.width = `${Math.max(2, T * 100)}%`;
+    fill.style.setProperty('--m-c', P.color);
+    note.textContent = T < 0.05
+      ? 'Close to opaque. Light mostly leaves through the openings. Darker colors pass even less.'
+      : f.see > 0.3
+        ? `You'll see the bulb as a soft hotspot through ${P.thickness} mm of ${f.label}.`
+        : `${P.thickness} mm of ${f.label} spreads the bulb into an even glow. Darker colors pass less.`;
+  };
+  return { el, sync: live, live, ...blankParts() };
+}
+
+function makeReport() {
+  const el = h('div', { class: 'report' });
+  const live = () => {
+    const r = bulbReport();
+    if (!r) { el.replaceChildren(h('p', { class: 'rep-note', text: 'Building the shade…' })); return; }
+    const row = (label, value, cls) => h('div', { class: 'rep-row' }, h('span', { text: label }), h('b', { class: cls ? `flag ${cls}` : null, text: value }));
+    const kids = [];
+    kids.push(row('Gap to the shade wall', r.outside ? '—' : r.gap <= 0 ? 'touching' : `${r.gap.toFixed(0)} mm`, r.cls));
+    if (r.outside) kids.push(h('p', { class: 'rep-note warn', text: 'The bulb sits above or below the shade. Change the riser or the seat depth.' }));
+    else if (r.cls !== 'ok') kids.push(h('p', { class: `rep-note ${r.cls}`, text: `${r.f.label} wants at least ${r.f.minGap} mm around an LED bulb. Use a smaller bulb, a wider shade or a thicker wall.` }));
+    kids.push(row('Bulb Ø', `${r.bulbD.toFixed(0)} mm`));
+    kids.push(row('Neck opening Ø (inside)', `${Math.max(0, r.neckD).toFixed(0)} mm`, r.fitsNeck ? 'ok' : null));
+    kids.push(row('Top opening Ø (inside)', `${Math.max(0, r.topD).toFixed(0)} mm`, r.fitsTop ? 'ok' : null));
+    if (r.fitsNeck) kids.push(h('p', { class: 'rep-note', text: 'The shade can be lowered over a fitted bulb.' }));
+    else if (r.fitsTop) kids.push(h('p', { class: 'rep-note', text: 'The neck is narrower than the bulb, so put the shade on first and fit the bulb through the top.' }));
+    else kids.push(h('p', { class: 'rep-note bad', text: 'The bulb is wider than both openings, so it can’t go in once the shade is printed. Pick a smaller bulb or widen the neck or top.' }));
+    if (r.pokesOut) kids.push(h('p', { class: 'rep-note warn', text: 'The bulb sticks out above the shade.' }));
+    kids.push(h('p', { class: 'rep-heat', text: `Use LED bulbs only. ${r.f.label} starts to soften around ${r.f.soften} °C, and incandescent or halogen bulbs run far hotter than that.` }));
+    el.replaceChildren(...kids);
+  };
+  return { el, sync: live, live, ...blankParts() };
+}
+
+function renderPanel() {
+  rows.length = 0;
+  const frag = document.createDocumentFragment();
+  const groups = ui.tab === 'bulb' ? BULB_GROUPS : GROUPS;
+  for (const g of groups) {
+    const det = h('details', { class: 'group', 'data-g': g.id });
+    det.open = ui.open[g.id] ?? g.id !== 'surface';
+    const note = h('span', { class: 'g-note' });
+    det.append(h('summary', {}, h('span', { class: 'g-title', text: g.title }), note));
+    det.addEventListener('toggle', () => { ui.open[g.id] = det.open; persist(); });
+    const body = h('div', { class: 'group-body' });
+    for (const c of g.controls) {
+      if (c.only && c.only !== ui.tab) continue;
+      const r = c.type === 'seg' ? makeSeg(c)
+        : c.type === 'select' ? makeSelect(c)
+        : c.type === 'color' ? makeColor(c)
+        : c.type === 'meter' ? makeMeter(c)
+        : c.type === 'report' ? makeReport(c)
+        : makeRange(c);
+      r.c = c;
+      rows.push(r);
+      body.append(r.el);
+      r.sync();
+    }
+    det.append(body);
+    rows.push({ group: g, note });
+    frag.append(det);
+  }
+  groupsEl.replaceChildren(frag);
+  for (const t of document.querySelectorAll('.tab')) t.setAttribute('aria-selected', String(t.dataset.tab === ui.tab));
+  $('#shuffle').hidden = ui.tab === 'bulb';
+  $('#shuffle-label').textContent = ui.tab === 'shade' ? 'Shuffle shade' : 'Shuffle base';
+  refreshDynamic();
+}
+
+function refreshDynamic() {
+  const P = state[ui.tab];
+  for (const r of rows) {
+    if (r.group) { r.note.textContent = r.group.note(P); continue; }
+    const c = r.c;
+    r.el.hidden = c.show ? !c.show(P) : false;
+    if (r.live) continue;
+    r.lab.textContent = resolve(c.label, P);
+    const hint = resolve(c.hint, P) || '';
+    r.hint.textContent = hint;
+    r.hint.hidden = !hint;
+  }
+}
+function renderLive() { for (const r of rows) if (r.live) r.live(); }
+function syncAll() { for (const r of rows) if (r.sync) r.sync(); refreshDynamic(); }
+
+function renderPresets() {
+  const box = $('#presets');
+  box.replaceChildren(...PRESETS.map((p) => h('button', {
+    class: 'chip-btn', type: 'button', 'aria-pressed': String(state.preset === p.id),
+    onclick: () => applyPreset(p),
+  }, h('span', { class: 'dot', style: `--c1:${p.shade.color};--c2:${p.base.color}` }), p.name)));
+}
+
+function rebuildAll() {
+  for (const k of ['shade', 'base']) { applyFinish(k); objects[k].builtKey = ''; rebuild(k, 1); }
+  layout();
+  readout();
+}
+function applyPreset(p) {
+  state.shade = { ...p.shade };
+  state.base = { ...p.base };
+  state.preset = p.id;
+  if (ui.tab === 'bulb') ui.tab = 'shade';
+  renderPresets();
+  renderPanel();
+  rebuildAll();
+  frame();
+  persist();
+}
+
+// Random but printable-leaning shapes. Keeps the filament and print settings.
+function shuffle(kind) {
+  const r = (a, b) => a + Math.random() * (b - a);
+  const ri = (a, b) => Math.floor(r(a, b + 1));
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  const chance = (p) => Math.random() < p;
+  const round = (x, d = 2) => +x.toFixed(d);
+  const P = state[kind];
+  if (kind === 'shade') {
+    P.height = ri(170, 250);
+    P.bellyD = ri(150, 220);
+    P.bottomD = ri(70, Math.min(150, P.bellyD - 30));
+    P.topD = ri(80, P.bellyD);
+    P.bellyPos = round(r(0.3, 0.6));
+  } else {
+    P.height = ri(90, 160);
+    P.bottomD = ri(85, 135);
+    P.bellyD = ri(60, 125);
+    P.topD = ri(55, 78);
+    P.bellyPos = round(r(0.3, 0.7));
+  }
+  P.fullness = round(r(0.3, 0.9));
+  P.endSoft = round(r(0.2, 0.7));
+  P.lobes = chance(0.75) ? pick([3, 4, 5, 5, 6, 6, 7, 8]) : 0;
+  P.lobeDepth = round(r(0.06, kind === 'shade' ? 0.24 : 0.15));
+  P.lobeShape = round(r(0.2, 1));
+  P.waveAmp = chance(0.45) ? round(r(0.02, 0.06), 3) : 0;
+  P.waveCount = pick([1.5, 2, 2.5, 3, 3.5, 4]);
+  P.waveStagger = P.lobes && chance(0.5) ? Math.round(P.lobes / 2) : pick([0, 0, 1, 2]);
+  P.twist = chance(0.5) ? ri(-200, 200) : 0;
+  P.twistCurve = pick(['linear', 'ease', 'in', 'out', 'swing']);
+  P.ribs = chance(0.4) ? ri(24, 120) : 0;
+  P.ribDepth = round(r(0.6, 2), 1);
+  P.ribShape = round(r(0, 0.9));
+  P.ribTwist = 0;
+  P.ripples = chance(0.12) ? ri(6, 24) : 0;
+  P.rippleDepth = round(r(0.4, 1.2), 1);
+  P.noiseAmp = chance(0.25) ? round(r(0.015, 0.05), 3) : 0;
+  P.noiseScale = round(r(1, 3), 1);
+  P.seed = ri(1, 999);
+  state.preset = null;
+  renderPresets();
+  syncAll();
+  objects[kind].builtKey = '';
+  rebuild(kind, 1);
+  frame();
+  persist();
+}
+
+// ------------------------------------------------------------------ export
+async function exportSTL(kind) {
+  const btn = $(`#dl-${kind}`);
+  btn.disabled = true;
+  toast(`Building the ${kind} mesh…`, 20000);
+  await new Promise((r) => setTimeout(r, 40));
+  try {
+    const d = (DETAILS.find((x) => x.id === ui.detail) || DETAILS[1]).d;
+    const mesh = G.build(state[kind], { detail: d });
+    const buf = G.toSTL(mesh, kind);
+    const name = `lampform-${kind}-${state.preset || 'custom'}.stl`;
+    download(name, buf, 'model/stl');
+    toast(`Saved ${name} · ${(buf.byteLength / 1e6).toFixed(1)} MB${mesh.warnings.length ? ' · ' + mesh.warnings[0] : ''}`, 4200);
+  } catch (err) {
+    console.error(err);
+    toast(`Export failed: ${err.message}. Try the Draft mesh setting.`, 6000);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// ------------------------------------------------------------------ wiring
+function setTool(id, on) { $(id).setAttribute('aria-pressed', String(on)); }
+$('#t-light').addEventListener('click', () => { ui.light = !ui.light; setTool('#t-light', ui.light); applyLight(); persist(); });
+$('#t-over').addEventListener('click', () => {
+  ui.overhang = !ui.overhang;
+  setTool('#t-over', ui.overhang);
+  for (const k of ['shade', 'base']) { applyFinish(k); paint(k); }
+  readout();
+  persist();
+});
+$('#t-base').addEventListener('click', () => {
+  ui.base = !ui.base;
+  setTool('#t-base', ui.base);
+  layout(); readout(); frame(); persist();
+});
+$('#t-frame').addEventListener('click', frame);
+for (const t of document.querySelectorAll('.tab')) {
+  t.addEventListener('click', () => {
+    ui.tab = t.dataset.tab;
+    if (ui.tab === 'base' && !ui.base) { ui.base = true; setTool('#t-base', true); layout(); frame(); }
+    renderPanel();
+    readout();
+    persist();
+  });
+}
+$('#shuffle').addEventListener('click', () => { if (ui.tab !== 'bulb') shuffle(ui.tab); });
+$('#dl-shade').addEventListener('click', () => exportSTL('shade'));
+$('#dl-base').addEventListener('click', () => exportSTL('base'));
+
+const detailSel = $('#detail');
+detailSel.append(...DETAILS.map((d) => h('option', { value: d.id, text: d.label })));
+detailSel.value = ui.detail;
+detailSel.addEventListener('change', () => { ui.detail = detailSel.value; readout(); persist(); });
+const printerSel = $('#printer');
+printerSel.append(...PRINTERS.map((p) => h('option', { value: p.id, text: p.label })));
+printerSel.value = ui.printer;
+printerSel.addEventListener('change', () => { ui.printer = printerSel.value; readout(); persist(); });
+
+$('#save-json').addEventListener('click', () => {
+  const data = JSON.stringify({ app: 'lampform', version: 2, shade: state.shade, base: state.base, bulb: state.bulb }, null, 2);
+  download(`lampform-${state.preset || 'design'}.json`, data, 'application/json');
+  toast('Design saved as JSON.');
+});
+$('#open-json').addEventListener('click', () => $('#file-json').click());
+$('#file-json').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!data.shade && !data.base) throw new Error('no shade or base settings found');
+    state.shade = cleanShape(data.shade || state.shade);
+    state.base = cleanShape(data.base || state.base);
+    if (data.bulb) state.bulb = cleanBulb(data.bulb);
+    state.preset = null;
+    buildBulb();
+    renderPresets(); renderPanel(); rebuildAll(); applyLight(); frame(); persist();
+    toast(`Opened ${file.name}.`);
+  } catch (err) {
+    toast(`Couldn't open ${file.name}: ${err.message}.`, 5000);
+  }
+});
+
+// ------------------------------------------------------------------ start
+setTool('#t-light', ui.light);
+setTool('#t-over', ui.overhang);
+setTool('#t-base', ui.base);
+buildBulb();
+renderPresets();
+renderPanel();
+resize();
+rebuildAll();
+applyLight();
+frame();
+loop();
+</script>
+</body>
+</html>
